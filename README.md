@@ -154,14 +154,24 @@ No Facebook/WhatsApp, fake metrics, dead buttons, or stub pages remain in `front
 
 ### Known limitations
 
-- The frontend image's `npm ci` reports 9 npm audit findings (5 moderate, 2 high, 2 critical).
-  Dependency upgrades were out of scope; no new runtime dependency was added for the ESLint fix.
+- Frontend dependency audit findings are listed separately below; no non-breaking fix was available.
 - Pytest emits a non-failing `StarletteDeprecationWarning` from `backend/app/services/package_service.py:395`.
 - Vitest prints React Router v7 future-flag warnings; tests still pass.
 - Auth/public-enquiry rate limiting is in-memory per worker, not distributed.
 - Neon Object Storage is private, so package images are returned as fresh presigned GET URLs.
 - Payment-hold expiry needs an external cron: use `python -m app.cli expire-holds`, or call
   `POST /api/v1/owner/bookings/expire-holds` with an owner token (it expires after 15 minutes).
+
+### npm audit status
+
+`npm audit` reports 9 findings. `npm audit fix` was run without `--force` and made no changes:
+every fix is a semver-major upgrade, which is a breaking change and is out of scope here.
+
+| Severity | Packages | Required breaking upgrade |
+|---|---|---|
+| Critical | `tinypool`, `vitest` | `vitest@5.1.2` |
+| High | `vite`, `zod` | `vite@8.4.0`, `zod@4.6.7` |
+| Moderate | `@vitest/mocker`, `esbuild`, `react-router`, `react-router-dom`, `vite-node` | `vitest@5.1.2`, `vite@8.4.0`, `react-router-dom@7.18.7` |
 
 No new Alembic migration was added in this final step. Before deploying, fill `.env`, run the
 explicit migrate and seed-owner commands, and set the Render/Vercel environment variables in
