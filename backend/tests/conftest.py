@@ -51,6 +51,14 @@ def prepare_test_database() -> None:
     asyncio.run(seed_owner())
 
 
+@pytest.fixture(autouse=True)
+def reset_rate_limits() -> None:
+    """Keep the in-memory limiter from leaking state between API tests."""
+    from app.core.security import _rate_limit_store
+
+    _rate_limit_store.clear()
+
+
 @pytest_asyncio.fixture(autouse=True)
 async def cleanup_db() -> AsyncGenerator[None, None]:
     yield

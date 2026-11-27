@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import logger
 
@@ -24,6 +25,26 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time"] = f"{duration:.4f}s"
         return response
+
+
+def _error_response_headers(request: Request) -> dict[str, str]:
+    """Headers that CORS/request-ID middleware cannot add to handler responses.
+
+    Starlette's ServerErrorMiddleware sits outside CORSMiddleware, so a generic
+    500 handler must emit CORS headers itself for browser clients.
+    """
+    headers: dict[str, str] = {}
+    origin = request.headers.get("origin")
+    allowed_origins = settings.cors_origin_list
+    if origin and ("*" in allowed_origins or origin in allowed_origins):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        headers["Vary"] = "Origin"
+
+    request_id = getattr(request.state, "request_id", None)
+    if request_id:
+        headers["X-Request-ID"] = str(request_id)
+    return headers
 
 
 def _json_safe(value: Any) -> Any:
@@ -49,6 +70,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "details": _json_safe(exc.details),
                 }
             },
+            headers=_error_response_headers(request),
         )
 
     @app.exception_handler(RequestValidationError)
@@ -64,6 +86,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "details": _json_safe(exc.errors()),
                 }
             },
+            headers=_error_response_headers(request),
         )
 
     @app.exception_handler(Exception)
@@ -78,4 +101,5 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "details": str(exc) if app.debug else None,
                 }
             },
+            headers=_error_response_headers(request),
         )

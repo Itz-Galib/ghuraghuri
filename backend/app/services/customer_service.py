@@ -1,7 +1,9 @@
 import uuid
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.errors import NotFoundError
 from app.core.phone import normalize_phone_bd
@@ -9,9 +11,7 @@ from app.models.booking import Booking
 from app.models.customer import Customer
 from app.models.enquiry import Enquiry
 from app.models.quotation import Quotation
-from app.schemas.booking import BookingRead
 from app.schemas.customer import CustomerCreate, CustomerDetailRead, CustomerRead
-from app.schemas.enquiry import EnquiryRead
 
 
 class CustomerService:
@@ -125,55 +125,78 @@ class CustomerService:
         return [CustomerRead.model_validate(c) for c in result.scalars().all()]
 
     @staticmethod
+    def _enquiry_loaders() -> tuple[Any, ...]:
+        return (
+            selectinload(Enquiry.package),
+            selectinload(Enquiry.departure),
+            selectinload(Enquiry.possible_match_customer),
+            selectinload(Enquiry.notes_history),
+        )
+
+    @staticmethod
+    async def _count(
+        db: AsyncSession, model: Any, agency_id: uuid.UUID, customer_id: uuid.UUID
+    ) -> int:
+        stmt = select(func.count(model.id)).where(
+            model.agency_id == agency_id,
+            model.customer_id == customer_id,
+        )
+        return int((await db.execute(stmt)).scalar() or 0)
+
+    @staticmethod
     async def get_customer(
         db: AsyncSession,
         agency_id: uuid.UUID,
         customer_id: uuid.UUID,
     ) -> CustomerDetailRead:
-        stmt = select(Customer).where(Customer.id == customer_id, Customer.agency_id == agency_id)
+        # Local imports avoid circular service imports at module load time.
+        from app.services.booking_service import BookingService
+        from app.services.enquiry_service import EnquiryService
+
+        stmt = (
+            select(Customer)
+            .where(Customer.id == customer_id, Customer.agency_id == agency_id)
+            .options(
+                selectinload(Customer.enquiries).options(*CustomerService._enquiry_loaders())
+            )
+        )
         customer = (await db.execute(stmt)).scalar_one_or_none()
         if not customer:
             raise NotFoundError("Customer not found")
 
-        # Counts
-        enq_stmt = select(func.count(Enquiry.id)).where(Enquiry.customer_id == customer_id)
-        enq_count = (await db.execute(enq_stmt)).scalar() or 0
+        enquiries_count = await CustomerService._count(db, Enquiry, agency_id, customer_id)
+        quotations_count = await CustomerService._count(db, Quotation, agency_id, customer_id)
+        bookings_count = await CustomerService._count(db, Booking, agency_id, customer_id)
 
-        quot_stmt = select(func.count(Quotation.id)).where(Quotation.customer_id == customer_id)
-        quot_count = (await db.execute(quot_stmt)).scalar() or 0
-
-        book_stmt = select(func.count(Booking.id)).where(Booking.customer_id == customer_id)
-        book_count = (await db.execute(book_stmt)).scalar() or 0
-
-        enquiry_rows = (
-            (
-                await db.execute(
-                    select(Enquiry)
-                    .where(Enquiry.customer_id == customer_id)
-                    .order_by(Enquiry.created_at.desc())
-                    .limit(50)
-                )
-            )
-            .scalars()
-            .all()
+        enquiry_stmt = (
+            select(Enquiry)
+            .where(Enquiry.agency_id == agency_id, Enquiry.customer_id == customer_id)
+            .options(*CustomerService._enquiry_loaders())
+            .order_by(Enquiry.created_at.desc())
+            .limit(50)
         )
-        booking_rows = (
-            (
-                await db.execute(
-                    select(Booking)
-                    .where(Booking.customer_id == customer_id)
-                    .order_by(Booking.created_at.desc())
-                    .limit(50)
-                )
-            )
-            .scalars()
-            .all()
-        )
+        enquiry_rows = (await db.execute(enquiry_stmt)).scalars().all()
 
-        detail = CustomerDetailRead.model_validate(customer)
-        detail.enquiries_count = enq_count
-        detail.quotations_count = quot_count
-        detail.bookings_count = book_count
-        detail.enquiries = [EnquiryRead.model_validate(row) for row in enquiry_rows]
-        detail.bookings = [BookingRead.model_validate(row) for row in booking_rows]
-        return detail
+        booking_stmt = (
+            select(Booking)
+            .where(Booking.agency_id == agency_id, Booking.customer_id == customer_id)
+            .options(*BookingService._load_options())
+            .order_by(Booking.created_at.desc())
+            .limit(50)
+        )
+        booking_rows = (await db.execute(booking_stmt)).scalars().all()
+
+        return CustomerDetailRead(
+            id=customer.id,
+            agency_id=customer.agency_id,
+            user_id=customer.user_id,
+            full_name=customer.full_name,
+            phone_normalized=customer.phone_normalized,
+            email=customer.email,
+            notes=customer.notes,
+            enquiries_count=enquiries_count,
+            quotations_count=quotations_count,
+            bookings_count=bookings_count,
+            enquiries=[EnquiryService._to_read(row) for row in enquiry_rows],
+            bookings=[BookingService._to_read(row) for row in booking_rows],
+        )
