@@ -37,6 +37,8 @@ async def test_customer_registration_and_login_flow(client: AsyncClient) -> None
     assert reg_data["user"]["role"] == "CUSTOMER"
     assert reg_data["user"]["phone_normalized"] == "+8801711223344"
     assert "set-cookie" in reg_res.headers
+    # Non-secret hint lets the SPA avoid anonymous refresh probes; the real token stays httpOnly.
+    assert reg_res.cookies.get("refresh_session") == "1"
 
     # 2. Get me with customer token
     token = reg_data["access_token"]

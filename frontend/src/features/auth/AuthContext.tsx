@@ -21,32 +21,70 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+interface SessionData {
+  access_token: string;
+  user: User;
+}
+
+const REFRESH_PRESENT_COOKIE = "refresh_session";
+let bootstrapPromise: Promise<SessionData | null> | null = null;
+
+function hasRefreshSessionCookie(): boolean {
+  return document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith(`${REFRESH_PRESENT_COOKIE}=`));
+}
+
+function clearRefreshSessionCookie(): void {
+  document.cookie = `${REFRESH_PRESENT_COOKIE}=; Max-Age=0; Path=/`;
+}
+
+async function loadBootstrapSession(): Promise<SessionData | null> {
+  // Anonymous visitors have no refresh cookie, so skip the refresh probe entirely.
+  if (!hasRefreshSessionCookie()) return null;
+
+  // React StrictMode mounts the provider twice in development. Share one refresh
+  // request so a rotating refresh token is not consumed twice.
+  if (bootstrapPromise) return bootstrapPromise;
+
+  const pending = apiClient<SessionData>("/api/v1/auth/refresh", { method: "POST" })
+    .then((data) => data)
+    .catch(() => {
+      clearRefreshSessionCookie();
+      return null;
+    });
+  bootstrapPromise = pending;
+  try {
+    return await pending;
+  } finally {
+    if (bootstrapPromise === pending) bootstrapPromise = null;
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Attempt initial session refresh via httpOnly cookie on mount
+  // Attempt initial session refresh only when the backend indicated a session cookie exists.
   useEffect(() => {
-    async function initAuth() {
-      try {
-        const data = await apiClient<{ access_token: string; user: User }>("/api/v1/auth/refresh", {
-          method: "POST",
-        });
+    let active = true;
+    void loadBootstrapSession().then((data) => {
+      if (!active) return;
+      if (data) {
         setAccessToken(data.access_token);
         setToken(data.access_token);
         setUser(data.user);
-      } catch {
-        // No active refresh session, anonymous visitor
+      } else {
         setAccessToken(null);
         setToken(null);
         setUser(null);
-      } finally {
-        setIsLoading(false);
       }
-    }
-
-    initAuth();
+      setIsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = async (email: string, password: string): Promise<User> => {
@@ -82,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await apiClient("/api/v1/auth/logout", { method: "POST" });
     } finally {
+      clearRefreshSessionCookie();
       setAccessToken(null);
       setToken(null);
       setUser(null);

@@ -14,6 +14,33 @@ from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+REFRESH_PRESENT_COOKIE = "refresh_session"
+
+
+def _set_refresh_cookies(response: Response, refresh_token: str) -> None:
+    """Set the httpOnly refresh token plus a non-secret presence hint for the SPA.
+
+    The presence cookie lets the frontend skip anonymous refresh probes while the
+    real token stays unreadable by JavaScript.
+    """
+    max_age = settings.JWT_REFRESH_DAYS * 24 * 3600
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        max_age=max_age,
+    )
+    response.set_cookie(
+        key=REFRESH_PRESENT_COOKIE,
+        value="1",
+        httponly=False,
+        secure=settings.COOKIE_SECURE,
+        samesite="lax",
+        max_age=max_age,
+    )
+
 
 @router.post("/register", response_model=TokenResponse)
 async def register(
@@ -26,14 +53,7 @@ async def register(
     user = await AuthService.register_customer(db, payload)
     access_token, refresh_token = await AuthService.create_session(db, user)
 
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=settings.JWT_REFRESH_DAYS * 24 * 3600,
-    )
+    _set_refresh_cookies(response, refresh_token)
 
     return TokenResponse(
         access_token=access_token,
@@ -52,14 +72,7 @@ async def login(
     user = await AuthService.authenticate_user(db, payload.email, payload.password)
     access_token, refresh_token = await AuthService.create_session(db, user)
 
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=settings.JWT_REFRESH_DAYS * 24 * 3600,
-    )
+    _set_refresh_cookies(response, refresh_token)
 
     return TokenResponse(
         access_token=access_token,
@@ -78,14 +91,7 @@ async def refresh_token_endpoint(
 
     access_token, new_refresh, user = await AuthService.refresh_session(db, refresh_token)
 
-    response.set_cookie(
-        key="refresh_token",
-        value=new_refresh,
-        httponly=True,
-        secure=settings.COOKIE_SECURE,
-        samesite="lax",
-        max_age=settings.JWT_REFRESH_DAYS * 24 * 3600,
-    )
+    _set_refresh_cookies(response, new_refresh)
 
     return TokenResponse(
         access_token=access_token,
@@ -103,6 +109,7 @@ async def logout(
         await AuthService.revoke_refresh_token(db, refresh_token)
 
     response.delete_cookie(key="refresh_token")
+    response.delete_cookie(key=REFRESH_PRESENT_COOKIE)
     return {"message": "Successfully logged out"}
 
 
