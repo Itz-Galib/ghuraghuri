@@ -90,6 +90,21 @@ cd frontend
 npm run generate:api
 ```
 
+### Browser tests (Playwright)
+
+Start the Docker stack first, then install Chromium once and run the browser suite:
+
+```bash
+cd frontend
+npm run e2e:install
+npm run e2e
+```
+
+Set `E2E_WEB_BASE_URL`, `E2E_API_BASE_URL`, `E2E_OWNER_EMAIL`, and `E2E_OWNER_PASSWORD` in the
+shell before running `npm run e2e`. The first two default to the local Docker ports; the owner
+credentials are required and are never committed. Screenshots are written to
+`frontend/e2e-screenshots/`, which is gitignored.
+
 ## Final Verification (2026-11-27)
 
 All gates were rerun after the final source changes:

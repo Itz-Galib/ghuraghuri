@@ -20,6 +20,9 @@ build/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+frontend/e2e-results/
+frontend/playwright-report/
+frontend/e2e-screenshots/
 
 # Neon & uploads
 .neon
