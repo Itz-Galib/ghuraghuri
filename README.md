@@ -115,6 +115,41 @@ booking conversion with seat reservation, customer payment submission, owner ver
 confirmation, customer account visibility, duplicate conversion blocked, overbooking rejected,
 manual phone flow, owner RBAC, and dashboard/report deltas matching the verified payment ledger.
 
+### End-to-end walkthrough script
+
+`scripts/acceptance_walkthrough.py` runs the same scenario against a running backend. It is
+parameterised entirely through environment variables and contains no hardcoded URL, owner
+credential, or test password. Customer credentials are generated randomly for each run.
+
+| Variable | Meaning |
+|---|---|
+| `API_BASE_URL` | Backend base URL. For local Docker, reuse the value of `VITE_API_BASE_URL` from `.env`. |
+| `OWNER_EMAIL` | Email of the seeded owner account. |
+| `OWNER_PASSWORD` | Password of the seeded owner account. Never committed or printed. |
+
+The script creates real packages, bookings, and payments, so run it only against a development
+or test database.
+
+Windows PowerShell:
+
+```powershell
+$env:API_BASE_URL = '<backend base URL>'
+$env:OWNER_EMAIL = '<seeded owner email>'
+$env:OWNER_PASSWORD = '<seeded owner password>'
+.\backend\.venv\Scripts\python.exe scripts\acceptance_walkthrough.py
+```
+
+macOS / Linux:
+
+```bash
+export API_BASE_URL='<backend base URL>'
+export OWNER_EMAIL='<seeded owner email>'
+export OWNER_PASSWORD='<seeded owner password>'
+backend/.venv/bin/python scripts/acceptance_walkthrough.py
+```
+
+A successful run ends with `ACCEPTANCE_SCENARIO=PASS (40 checks)` and exit code 0.
+
 No Facebook/WhatsApp, fake metrics, dead buttons, or stub pages remain in `frontend/src`.
 
 ### Known limitations

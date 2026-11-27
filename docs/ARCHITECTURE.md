@@ -342,9 +342,11 @@ money and counts and never recalculates them from raw records.
 
 ## 7. End-to-End Verification (2026-11-27)
 
-The AGENTS.md §11 walkthrough was executed over HTTP against the running Docker Compose stack
-after `docker compose up --build -d`, `docker compose run --rm migrate`, and `seed-owner`.
-Result: **PASS (40 checks)**. It verified:
+The AGENTS.md §11 walkthrough was executed with the committed
+`scripts/acceptance_walkthrough.py` against the running Docker Compose stack after
+`docker compose up --build -d`, `docker compose run --rm migrate`, and `seed-owner`.
+The script takes `API_BASE_URL`, `OWNER_EMAIL`, and `OWNER_PASSWORD` from the environment and
+contains no hardcoded credentials or endpoint. Result: **PASS (40 checks)**. It verified:
 
 - owner login; package creation with image, itinerary, inclusions/exclusions and policies;
   publish; public catalogue/detail and server-calculated `final_price`;
