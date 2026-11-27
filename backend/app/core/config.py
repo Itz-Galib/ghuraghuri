@@ -1,7 +1,7 @@
 from typing import Literal
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,6 +47,10 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = Field(default="postgresql://postgres:postgres@localhost:5432/ghuraghuri")
     DATABASE_URL_UNPOOLED: str | None = None
+    # Isolated database used only by pytest. Defaults to the local compose `db` service.
+    TEST_DATABASE_URL: str = Field(
+        default="postgresql://postgres:postgrespassword@localhost:5432/ghuraghuri_test"
+    )
     NEON_BRANCH: str | None = None
     NEON_BRANCH_ID: str | None = None
 
@@ -70,17 +74,50 @@ class Settings(BaseSettings):
     PAYMENT_HOLD_MINUTES: int = 60
     UPLOAD_DIR: str = "uploads"
 
+    @model_validator(mode="after")
+    def _reject_shared_test_database(self) -> "Settings":
+        if self.APP_ENV == "test":
+            if not self.TEST_DATABASE_URL:
+                raise ValueError(
+                    "TEST_DATABASE_URL must be set when APP_ENV=test; tests never use DATABASE_URL"
+                )
+            if self._database_identity(self.TEST_DATABASE_URL) == self._database_identity(
+                self.DATABASE_URL
+            ):
+                raise ValueError(
+                    "TEST_DATABASE_URL must not point at DATABASE_URL (refusing to run tests "
+                    "against the shared/dev database)"
+                )
+        return self
+
+    @staticmethod
+    def _database_identity(url: str) -> tuple[str, int | None, str]:
+        parsed = urlparse(url)
+        return (parsed.hostname or "", parsed.port, parsed.path.rstrip("/"))
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
+    def effective_database_url(self) -> str:
+        """Tests get an isolated database; every other environment gets the app database."""
+        if self.APP_ENV == "test":
+            if not self.TEST_DATABASE_URL:
+                raise RuntimeError("TEST_DATABASE_URL is required in test environment")
+            return self.TEST_DATABASE_URL
+        return self.DATABASE_URL
+
+    @property
     def async_database_url(self) -> str:
-        return normalize_asyncpg_url(self.DATABASE_URL)
+        return normalize_asyncpg_url(self.effective_database_url)
 
     @property
     def sync_database_url(self) -> str:
-        url = self.DATABASE_URL_UNPOOLED or self.DATABASE_URL
+        if self.APP_ENV == "test":
+            url = self.effective_database_url
+        else:
+            url = self.DATABASE_URL_UNPOOLED or self.DATABASE_URL
         if url.startswith("postgresql+asyncpg://"):
             return url.replace("postgresql+asyncpg://", "postgresql://", 1)
         return url

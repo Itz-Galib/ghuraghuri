@@ -4,6 +4,22 @@ from httpx import AsyncClient
 from app.core.config import normalize_asyncpg_url
 
 
+def test_settings_refuse_shared_test_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    monkeypatch.setenv("APP_ENV", "test")
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://user:pass@localhost:5432/ghuraghuri_dev"
+    )
+    monkeypatch.setenv(
+        "TEST_DATABASE_URL", "postgresql://user:pass@localhost:5432/ghuraghuri_dev"
+    )
+    with pytest.raises(ValidationError, match="must not point at DATABASE_URL"):
+        Settings()
+
+
 def test_normalize_asyncpg_url() -> None:
     # Test converting postgresql to postgresql+asyncpg,
     # replacing sslmode with ssl, and dropping channel_binding

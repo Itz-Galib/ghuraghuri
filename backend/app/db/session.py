@@ -12,7 +12,8 @@ from sqlalchemy.pool import NullPool
 from app.core.config import settings
 
 # Check if connection URL points to a pooled host (e.g. Neon pgbouncer)
-is_pooled = "pooler" in settings.DATABASE_URL or "-pooler" in settings.DATABASE_URL
+effective_url = settings.effective_database_url
+is_pooled = "pooler" in effective_url or "-pooler" in effective_url
 
 connect_args: dict[str, Any] = {}
 if is_pooled:

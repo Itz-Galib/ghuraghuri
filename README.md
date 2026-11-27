@@ -36,12 +36,48 @@ Health check endpoint is at http://localhost:8000/health
 
 ## Running Tests
 
-- **Backend tests**:
-  ```bash
-  docker compose run --rm backend pytest
-  ```
-- **Frontend tests & type checking**:
-  ```bash
-  docker compose run --rm frontend npm run typecheck
-  docker compose run --rm frontend npm test
-  ```
+### Backend: isolated local test database
+
+Backend tests **never** use `DATABASE_URL` (the shared Neon dev branch). They use
+`TEST_DATABASE_URL`, which defaults to the `ghuraghuri_test` database in the local
+Postgres `db` service. Pytest refuses to start if that URL resolves to the same
+database as `DATABASE_URL`.
+
+Start the local database (creates it on first run), then run pytest from the host:
+
+```bash
+docker compose --profile localdb up -d db
+cd backend
+.venv/Scripts/python.exe -m pytest -q          # Windows
+# .venv/bin/python -m pytest -q                # macOS / Linux
+```
+
+On first run pytest creates `ghuraghuri_test` if needed, applies all Alembic
+migrations to it, and seeds the deterministic owner account from `OWNER_EMAIL` /
+`OWNER_PASSWORD`. Subsequent runs are fast (about 15–20 seconds for 18 tests).
+
+To run the same tests inside Compose, point the test URL at the `db` service:
+
+```bash
+docker compose --profile localdb up -d db
+docker compose --profile localdb run --rm \
+  -e TEST_DATABASE_URL=postgresql://postgres:postgrespassword@db:5432/ghuraghuri_test \
+  backend pytest -q
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm test -- --run
+npm run build
+```
+
+Or inside Compose:
+
+```bash
+docker compose run --rm frontend npm run typecheck
+docker compose run --rm frontend npm test
+```

@@ -1,17 +1,54 @@
+import asyncio
 import os
 import uuid
+from collections.abc import AsyncGenerator
+from pathlib import Path
+from urllib.parse import urlparse, urlunparse
 
-# Ensure test environment
+# Ensure test environment BEFORE importing app settings/engine.
 os.environ["APP_ENV"] = "test"
 
-from collections.abc import AsyncGenerator
-
+import pytest
 import pytest_asyncio
+from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
+from psycopg import connect
+from psycopg.sql import SQL, Identifier
 
+from alembic import command
 from app.core.config import settings
 from app.db.session import engine
 from app.main import create_app
+
+
+@pytest.fixture(scope="session", autouse=True)
+def prepare_test_database() -> None:
+    """Create + migrate the isolated test DB. Never touches DATABASE_URL."""
+    if settings._database_identity(settings.TEST_DATABASE_URL) == settings._database_identity(
+        settings.DATABASE_URL
+    ):
+        pytest.fail(
+            "TEST_DATABASE_URL resolves to DATABASE_URL; refusing to run tests against the "
+            "shared/dev database"
+        )
+
+    parsed = urlparse(settings.effective_database_url)
+    db_name = parsed.path.lstrip("/")
+    admin_url = urlunparse(parsed._replace(path="/postgres"))
+    with connect(admin_url, autocommit=True) as admin:
+        exists = admin.execute(
+            "SELECT 1 FROM pg_database WHERE datname = %s", (db_name,)
+        ).fetchone()
+        if not exists:
+            admin.execute(SQL("CREATE DATABASE {}").format(Identifier(db_name)))
+
+    alembic_cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    alembic_cfg.set_main_option("sqlalchemy.url", settings.sync_database_url)
+    command.upgrade(alembic_cfg, "head")
+
+    from app.cli import seed_owner
+
+    asyncio.run(seed_owner())
 
 
 @pytest_asyncio.fixture(autouse=True)
