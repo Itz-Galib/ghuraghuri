@@ -17,6 +17,7 @@ const enquirySchema = z.object({
   travellers: z.coerce.number().int().min(1, "At least one traveller"),
   package_id: z.string().optional(),
   departure_id: z.string().optional(),
+  preferred_date: z.string().optional(),
   notes: z.string().optional(),
 });
 type EnquiryValues = z.infer<typeof enquirySchema>;
@@ -48,6 +49,7 @@ export const ContactPage: React.FC = () => {
       travellers: 1,
       package_id: "",
       departure_id: departureParam,
+      preferred_date: "",
       notes: "",
     },
   });
@@ -69,6 +71,7 @@ export const ContactPage: React.FC = () => {
           travellers: Number(values.travellers),
           package_id: values.package_id || null,
           departure_id: values.departure_id || null,
+          preferred_date: values.preferred_date ? new Date(values.preferred_date).toISOString() : null,
           notes: values.notes?.trim() || null,
         }),
       }),
@@ -81,6 +84,7 @@ export const ContactPage: React.FC = () => {
         travellers: 1,
         package_id: packageQuery.data?.id ?? "",
         departure_id: "",
+        preferred_date: "",
         notes: "",
       });
       void queryClient.invalidateQueries({ queryKey: ["owner", "enquiries"] });
@@ -177,8 +181,12 @@ export const ContactPage: React.FC = () => {
             Travellers
             <input type="number" min={1} {...form.register("travellers", { valueAsNumber: true })} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" />
           </label>
+          <label className="text-xs font-medium text-slate-700">
+            Preferred travel date (optional)
+            <input type="date" {...form.register("preferred_date")} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" />
+          </label>
           <label className="text-xs font-medium text-slate-700 sm:col-span-2">
-            Notes / travel dates
+            Original message / travel notes
             <textarea rows={4} {...form.register("notes")} className="mt-1 w-full border rounded-lg px-3 py-2 text-sm" />
           </label>
           <div className="sm:col-span-2 flex items-center gap-4">

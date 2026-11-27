@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, FilePlus2, UserRoundCheck } from "lucide-react";
 import { apiClient } from "@/api/client";
 import { Badge, DataState, EmptyState, PageHeader, SubmitError } from "@/components/ui";
-import { formatDateTime } from "@/lib/dates";
+import { formatDate, formatDateTime } from "@/lib/dates";
 import { ENQUIRY_STATUSES, type Enquiry, type EnquiryStatus } from "@/types/domain";
 
 const noteSchema = z.object({ note_text: z.string().min(1, "Write a note first") });
@@ -136,12 +136,19 @@ export const EnquiryDetailPage: React.FC = () => {
                   <h3 className="font-bold text-slate-900">Enquiry details</h3>
                   <Badge tone="teal">{enquiry.status.replace(/_/g, " ")}</Badge>
                 </div>
-                <dl className="grid grid-cols-2 gap-3 text-sm">
-                  <div><dt className="text-xs text-slate-500">Phone</dt><dd>{enquiry.phone_normalized ?? "—"}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Email</dt><dd>{enquiry.email ?? "—"}</dd></div>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  <div><dt className="text-xs text-slate-500">Customer</dt><dd className="font-medium">{enquiry.customer_name}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Phone</dt><dd className="break-all">{enquiry.phone_normalized ?? "—"}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Email</dt><dd className="break-all">{enquiry.email ?? "—"}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Source</dt><dd>{enquiry.source.replace(/_/g, " ")}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Interested package</dt><dd>{enquiry.package_title ?? "—"}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Preferred date</dt><dd>{enquiry.preferred_date ? formatDate(enquiry.preferred_date) : "Not set"}</dd></div>
                   <div><dt className="text-xs text-slate-500">Travellers</dt><dd>{enquiry.travellers}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Package</dt><dd>{enquiry.package_title ?? "—"}</dd></div>
-                  <div><dt className="text-xs text-slate-500">Notes</dt><dd className="whitespace-pre-line">{enquiry.notes ?? "—"}</dd></div>
+                  <div><dt className="text-xs text-slate-500">Created</dt><dd>{formatDateTime(enquiry.created_at)}</dd></div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-slate-500">Original message</dt>
+                    <dd className="whitespace-pre-line break-words">{enquiry.notes ?? "—"}</dd>
+                  </div>
                   <div>
                     <dt className="text-xs text-slate-500">Follow-up</dt>
                     <dd>{enquiry.follow_up_date ? formatDateTime(enquiry.follow_up_date) : "Not set"}</dd>

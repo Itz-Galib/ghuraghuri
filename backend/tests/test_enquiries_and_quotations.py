@@ -20,6 +20,7 @@ async def test_public_enquiry_and_customer_matching(
             "email": "tanzim@example.com",
             "notes": "Interested in Sundarbans tour for 4 people.",
             "travellers": 4,
+            "preferred_date": "2026-12-20T00:00:00Z",
         },
     )
     assert resp.status_code == 201, f"Enquiry submission failed: {resp.text}"
@@ -27,8 +28,32 @@ async def test_public_enquiry_and_customer_matching(
     assert data["customer_name"] == "Tanzim Hasan"
     assert data["phone_normalized"] == phone
     assert data["status"] == "NEW"
+    assert data["source"] == "WEBSITE"
+    assert data["email"] == "tanzim@example.com"
+    assert data["notes"] == "Interested in Sundarbans tour for 4 people."
+    assert data["preferred_date"] is not None
+    assert data["created_at"] is not None
     assert data["customer_id"] is not None
     customer_id = data["customer_id"]
+
+    detail = await client.get(f"/api/v1/owner/enquiries/{data['id']}", headers=owner_headers)
+    assert detail.status_code == 200
+    detail_data = detail.json()
+    assert detail_data["customer_name"] == "Tanzim Hasan"
+    assert detail_data["phone_normalized"] == phone
+    assert detail_data["travellers"] == 4
+
+    listing = await client.get(
+        "/api/v1/owner/enquiries",
+        params={"search": phone},
+        headers=owner_headers,
+    )
+    assert listing.status_code == 200
+    listed = listing.json()[0]
+    assert listed["customer_name"] == "Tanzim Hasan"
+    assert listed["phone_normalized"] == phone
+    assert listed["source"] == "WEBSITE"
+    assert "package_title" in listed
 
     # 2. Public user submits another enquiry with same phone and similar name
     resp2 = await client.post(
@@ -116,6 +141,13 @@ async def test_enquiry_status_transitions_and_notes(
     )
     assert note_resp.status_code == 201
     assert note_resp.json()["note_text"] == "Called customer, agreed to send quotation."
+
+    detail = await client.get(f"/api/v1/owner/enquiries/{enquiry_id}", headers=owner_headers)
+    note_history = detail.json()["notes_history"]
+    assert len(note_history) == 1
+    assert note_history[0]["note_text"] == "Called customer, agreed to send quotation."
+    assert note_history[0]["author_name"]
+    assert note_history[0]["created_at"]
 
     # Valid status transition: NEW -> CONTACTED
     trans_resp = await client.patch(

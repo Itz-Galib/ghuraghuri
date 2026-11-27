@@ -26,6 +26,7 @@ class EnquiryCreatePublic(BaseModel):
     package_id: uuid.UUID | None = None
     departure_id: uuid.UUID | None = None
     travellers: int = Field(default=1, ge=1)
+    preferred_date: datetime | None = None
     notes: str | None = None
 
 
@@ -56,6 +57,7 @@ class EnquiryRead(BaseModel):
     source: EnquirySource
     status: EnquiryStatus
     follow_up_date: datetime | None = None
+    preferred_date: datetime | None = None
     package_id: uuid.UUID | None = None
     package_title: str | None = None
     departure_id: uuid.UUID | None = None

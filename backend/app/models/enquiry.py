@@ -81,6 +81,7 @@ class Enquiry(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
     )
     follow_up_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    preferred_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     possible_match_customer_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

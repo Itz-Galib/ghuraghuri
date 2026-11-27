@@ -56,6 +56,7 @@ class EnquiryService:
             source=enquiry.source,
             status=enquiry.status,
             follow_up_date=enquiry.follow_up_date,
+            preferred_date=enquiry.preferred_date,
             package_id=enquiry.package_id,
             package_title=enquiry.package.title if enquiry.package else None,
             departure_id=enquiry.departure_id,
@@ -109,6 +110,7 @@ class EnquiryService:
             source=source,
             status=EnquiryStatus.NEW,
             follow_up_date=(getattr(payload, "follow_up_date", None)),
+            preferred_date=payload.preferred_date,
         )
         db.add(enquiry)
         await db.commit()

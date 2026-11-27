@@ -25,6 +25,7 @@ const createSchema = z.object({
   travellers: z.coerce.number().int().min(1, "At least one traveller"),
   source: z.enum(["WEBSITE", "PHONE", "WALK_IN", "REFERRAL", "OTHER"]),
   notes: z.string().optional(),
+  preferred_date: z.string().optional(),
   follow_up_date: z.string().optional(),
 });
 type CreateValues = z.infer<typeof createSchema>;
@@ -63,6 +64,7 @@ export const EnquiriesPage: React.FC = () => {
       travellers: 1,
       source: "PHONE" as EnquirySource,
       notes: "",
+      preferred_date: "",
       follow_up_date: "",
     },
   });
@@ -78,6 +80,7 @@ export const EnquiriesPage: React.FC = () => {
           travellers: Number(values.travellers),
           source: values.source,
           notes: values.notes || null,
+          preferred_date: values.preferred_date ? new Date(values.preferred_date).toISOString() : null,
           follow_up_date: values.follow_up_date ? new Date(values.follow_up_date).toISOString() : null,
         }),
       }),
@@ -168,6 +171,14 @@ export const EnquiriesPage: React.FC = () => {
             </select>
           </label>
           <label className="text-xs font-medium text-slate-700">
+            Preferred travel date (optional)
+            <input
+              type="date"
+              {...form.register("preferred_date")}
+              className="mt-1 w-full border rounded-lg px-3 py-2 text-sm"
+            />
+          </label>
+          <label className="text-xs font-medium text-slate-700">
             Follow-up date (optional)
             <input
               type="datetime-local"
@@ -236,38 +247,69 @@ export const EnquiriesPage: React.FC = () => {
       >
         {(enquiries) => (
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr>
-                  <th className="p-3">Customer</th>
-                  <th className="p-3">Source</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Travellers</th>
-                  <th className="p-3">Received</th>
-                </tr>
-              </thead>
-              <tbody>
-                {enquiries.map((enquiry) => (
-                  <tr key={enquiry.id} className="border-t border-slate-100 hover:bg-slate-50">
-                    <td className="p-3">
-                      <Link
-                        to={`/owner/enquiries/${enquiry.id}`}
-                        className="font-semibold text-teal-700 hover:underline"
-                      >
-                        {enquiry.customer_name}
-                      </Link>
-                      <p className="text-[11px] text-slate-500">{enquiry.phone_normalized ?? "No phone"}</p>
-                    </td>
-                    <td className="p-3 text-xs text-slate-600">{enquiry.source.replace(/_/g, " ")}</td>
-                    <td className="p-3">
-                      <Badge tone={toneForStatus(enquiry.status)}>{enquiry.status.replace(/_/g, " ")}</Badge>
-                    </td>
-                    <td className="p-3">{enquiry.travellers}</td>
-                    <td className="p-3 text-xs text-slate-500">{formatDateTime(enquiry.created_at)}</td>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs text-slate-500">
+                  <tr>
+                    <th className="p-3">Customer</th>
+                    <th className="p-3">Phone</th>
+                    <th className="p-3">Source</th>
+                    <th className="p-3">Package</th>
+                    <th className="p-3">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {enquiries.map((enquiry) => (
+                    <tr key={enquiry.id} className="border-t border-slate-100 hover:bg-slate-50">
+                      <td className="p-3">
+                        <Link
+                          to={`/owner/enquiries/${enquiry.id}`}
+                          className="font-semibold text-teal-700 hover:underline"
+                        >
+                          {enquiry.customer_name}
+                        </Link>
+                      </td>
+                      <td className="p-3 text-xs text-slate-600">{enquiry.phone_normalized ?? "—"}</td>
+                      <td className="p-3 text-xs text-slate-600">{enquiry.source.replace(/_/g, " ")}</td>
+                      <td className="p-3 text-xs text-slate-600">{enquiry.package_title ?? "—"}</td>
+                      <td className="p-3">
+                        <Badge tone={toneForStatus(enquiry.status)}>
+                          {enquiry.status.replace(/_/g, " ")}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden divide-y divide-slate-100">
+              {enquiries.map((enquiry) => (
+                <Link
+                  key={enquiry.id}
+                  to={`/owner/enquiries/${enquiry.id}`}
+                  className="block p-4 space-y-2 hover:bg-slate-50"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="font-semibold text-slate-900">{enquiry.customer_name}</span>
+                    <Badge tone={toneForStatus(enquiry.status)}>
+                      {enquiry.status.replace(/_/g, " ")}
+                    </Badge>
+                  </div>
+                  <dl className="grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-slate-500">Phone</dt>
+                    <dd className="text-slate-800 break-all">{enquiry.phone_normalized ?? "—"}</dd>
+                    <dt className="text-slate-500">Source</dt>
+                    <dd className="text-slate-800">{enquiry.source.replace(/_/g, " ")}</dd>
+                    <dt className="text-slate-500">Package</dt>
+                    <dd className="text-slate-800">{enquiry.package_title ?? "—"}</dd>
+                    <dt className="text-slate-500">Received</dt>
+                    <dd className="text-slate-800">{formatDateTime(enquiry.created_at)}</dd>
+                  </dl>
+                </Link>
+              ))}
+            </div>
+
             <div className="flex items-center justify-between p-3 border-t border-slate-100 text-xs">
               <button
                 type="button"

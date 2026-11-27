@@ -1265,6 +1265,8 @@ export interface components {
              * @default 1
              */
             travellers: number;
+            /** Preferred Date */
+            preferred_date?: string | null;
             /** Notes */
             notes?: string | null;
             /** @default PHONE */
@@ -1289,6 +1291,8 @@ export interface components {
              * @default 1
              */
             travellers: number;
+            /** Preferred Date */
+            preferred_date?: string | null;
             /** Notes */
             notes?: string | null;
         };
@@ -1347,6 +1351,8 @@ export interface components {
             status: components["schemas"]["EnquiryStatus"];
             /** Follow Up Date */
             follow_up_date?: string | null;
+            /** Preferred Date */
+            preferred_date?: string | null;
             /** Package Id */
             package_id?: string | null;
             /** Package Title */
