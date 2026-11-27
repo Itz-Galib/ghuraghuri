@@ -25,6 +25,7 @@ const packageFormSchema = z.object({
   title: z.string().min(2, "Title must be at least 2 characters"),
   slug: z.string().min(2, "Slug must be at least 2 characters"),
   destination: z.string().min(2, "Destination is required"),
+  category: z.string().max(80).default("TOUR"),
   description: z.string().optional().or(z.literal("")),
   base_price: z.coerce.number().min(0, "Base price must be positive"),
   discount: z.coerce.number().min(0).default(0),
@@ -88,6 +89,7 @@ export const PackageEditorPage: React.FC = () => {
       title: "",
       slug: "",
       destination: "",
+      category: "TOUR",
       description: "",
       base_price: 0,
       discount: 0,
@@ -104,6 +106,7 @@ export const PackageEditorPage: React.FC = () => {
           title: existingPackage.title,
           slug: existingPackage.slug,
           destination: existingPackage.destination,
+          category: existingPackage.category || "TOUR",
           description: existingPackage.description || "",
           base_price: Number(existingPackage.base_price),
           discount: Number(existingPackage.discount),
@@ -356,6 +359,21 @@ export const PackageEditorPage: React.FC = () => {
                 />
                 {errors.destination && (
                   <p className="text-xs text-red-600 mt-1">{errors.destination.message}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  {...register("category")}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                  placeholder="e.g. BEACH, HILLS, CULTURE"
+                />
+                {errors.category && (
+                  <p className="text-xs text-red-600 mt-1">{errors.category.message}</p>
                 )}
               </div>
 

@@ -1,5 +1,7 @@
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,10 +66,19 @@ class PackageImageRead(BaseModel):
     is_cover: bool = False
 
 
+class PublicPackageSort(StrEnum):
+    NEWEST = "newest"
+    OLDEST = "oldest"
+    PRICE_LOW_HIGH = "price_low_high"
+    PRICE_HIGH_LOW = "price_high_low"
+    DEPARTING_SOONEST = "departing_soonest"
+
+
 class PackageBase(BaseModel):
     title: str = Field(min_length=2, max_length=255)
     slug: str = Field(min_length=2, max_length=255)
     destination: str = Field(min_length=2, max_length=255)
+    category: str | None = Field(default="TOUR", max_length=80)
     description: str | None = None
     base_price: Money = Field(ge=0)
     discount: Money = Field(default=Decimal("0.00"), ge=0)
@@ -88,6 +99,7 @@ class PackageUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=255)
     slug: str | None = Field(default=None, min_length=2, max_length=255)
     destination: str | None = Field(default=None, min_length=2, max_length=255)
+    category: str | None = Field(default=None, max_length=80)
     description: str | None = None
     base_price: Money | None = Field(default=None, ge=0)
     discount: Money | None = Field(default=None, ge=0)
@@ -108,6 +120,7 @@ class PackageListRead(BaseModel):
     title: str
     slug: str
     destination: str
+    category: str | None = None
     base_price: Money
     discount: Money
     final_price: Money
@@ -115,6 +128,16 @@ class PackageListRead(BaseModel):
     status: PackageStatus
     cover_image_url: str | None = None
     duration_days: int = 1
+    published_at: datetime | None = None
+    is_new: bool = False
+    next_departure_date: date | None = None
+
+
+class PackageListPage(BaseModel):
+    items: list[PackageListRead]
+    total: int
+    limit: int
+    offset: int
 
 
 class PackageRead(PackageBase):
@@ -123,6 +146,7 @@ class PackageRead(PackageBase):
     id: uuid.UUID
     agency_id: uuid.UUID
     status: PackageStatus
+    published_at: datetime | None = None
     # Server-calculated; populated by PackageService so clients never compute money.
     final_price: Money = Decimal("0.00")
     cover_image_url: str | None = None

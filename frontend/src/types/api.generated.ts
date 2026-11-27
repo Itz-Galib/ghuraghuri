@@ -1511,6 +1511,11 @@ export interface components {
             slug: string;
             /** Destination */
             destination: string;
+            /**
+             * Category
+             * @default TOUR
+             */
+            category: string | null;
             /** Description */
             description?: string | null;
             /** Base Price */
@@ -1623,6 +1628,17 @@ export interface components {
              */
             id: string;
         };
+        /** PackageListPage */
+        PackageListPage: {
+            /** Items */
+            items: components["schemas"]["PackageListRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** PackageListRead */
         PackageListRead: {
             /**
@@ -1636,6 +1652,8 @@ export interface components {
             slug: string;
             /** Destination */
             destination: string;
+            /** Category */
+            category?: string | null;
             /** Base Price */
             base_price: number;
             /** Discount */
@@ -1652,6 +1670,15 @@ export interface components {
              * @default 1
              */
             duration_days: number;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Is New
+             * @default false
+             */
+            is_new: boolean;
+            /** Next Departure Date */
+            next_departure_date?: string | null;
         };
         /** PackagePopularityRow */
         PackagePopularityRow: {
@@ -1677,6 +1704,11 @@ export interface components {
             slug: string;
             /** Destination */
             destination: string;
+            /**
+             * Category
+             * @default TOUR
+             */
+            category: string | null;
             /** Description */
             description?: string | null;
             /** Base Price */
@@ -1710,6 +1742,8 @@ export interface components {
              */
             agency_id: string;
             status: components["schemas"]["PackageStatus"];
+            /** Published At */
+            published_at?: string | null;
             /**
              * Final Price
              * @default 0
@@ -1751,6 +1785,8 @@ export interface components {
             slug?: string | null;
             /** Destination */
             destination?: string | null;
+            /** Category */
+            category?: string | null;
             /** Description */
             description?: string | null;
             /** Base Price */
@@ -1846,6 +1882,11 @@ export interface components {
          * @enum {string}
          */
         PaymentStatus: "SUBMITTED" | "VERIFIED" | "REJECTED";
+        /**
+         * PublicPackageSort
+         * @enum {string}
+         */
+        PublicPackageSort: "newest" | "oldest" | "price_low_high" | "price_high_low" | "departing_soonest";
         /** QuotationCreate */
         QuotationCreate: {
             /** Travellers */
@@ -2255,9 +2296,13 @@ export interface operations {
         parameters: {
             query?: {
                 destination?: string | null;
+                category?: string | null;
+                min_duration_days?: number | null;
+                max_duration_days?: number | null;
                 min_price?: number | string | null;
                 max_price?: number | string | null;
                 search?: string | null;
+                sort?: components["schemas"]["PublicPackageSort"];
                 limit?: number;
                 offset?: number;
             };
@@ -2273,7 +2318,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PackageListRead"][];
+                    "application/json": components["schemas"]["PackageListPage"];
                 };
             };
             /** @description Validation Error */

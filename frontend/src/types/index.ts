@@ -59,6 +59,8 @@ export interface Package {
   title: string;
   slug: string;
   destination: string;
+  category?: string | null;
+  published_at?: string | null;
   description: string | null;
   base_price: number | string;
   discount: number | string;

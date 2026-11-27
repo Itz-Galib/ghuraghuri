@@ -160,10 +160,12 @@ async def main() -> int:
                 params={"search": package_payload["title"]},
             )
         ).json()
+        public_items = public_list["items"]
         check(
             "Public catalogue lists package",
-            any(item["id"] == package_id for item in public_list),
-            f"{len(public_list)} result(s)",
+            any(item["id"] == package_id for item in public_items),
+            f"{len(public_items)} of {public_list['total']} result(s); "
+            f"sort=newest, limit={public_list['limit']}, offset={public_list['offset']}",
         )
         public_detail = (await call(client, "GET", f"/api/v1/public/packages/{slug}")).json()
         check(

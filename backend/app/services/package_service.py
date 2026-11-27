@@ -1,12 +1,16 @@
 import uuid
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.models.departure import Departure, DepartureStatus
 from app.models.itinerary_day import ItineraryDay
 from app.models.package import Package, PackageStatus
 from app.models.package_image import PackageImage
@@ -14,9 +18,11 @@ from app.models.package_inclusion import PackageExclusion, PackageInclusion
 from app.schemas.package import (
     PackageCreate,
     PackageImageRead,
+    PackageListPage,
     PackageListRead,
     PackageRead,
     PackageUpdate,
+    PublicPackageSort,
 )
 from app.storage.provider import get_storage_provider, validate_image_upload
 
@@ -45,42 +51,130 @@ class PackageService:
         db: AsyncSession,
         agency_id: uuid.UUID,
         destination: str | None = None,
+        category: str | None = None,
+        min_duration_days: int | None = None,
+        max_duration_days: int | None = None,
         min_price: Decimal | None = None,
         max_price: Decimal | None = None,
         search: str | None = None,
+        sort: PublicPackageSort = PublicPackageSort.NEWEST,
         limit: int = 20,
         offset: int = 0,
-    ) -> list[PackageListRead]:
-        query = (
-            select(Package)
+    ) -> PackageListPage:
+        if min_price is not None and max_price is not None and min_price > max_price:
+            raise ValidationError("Minimum price cannot exceed maximum price")
+        if (
+            min_duration_days is not None
+            and max_duration_days is not None
+            and min_duration_days > max_duration_days
+        ):
+            raise ValidationError("Minimum duration cannot exceed maximum duration")
+
+        final_price_expr = Package.base_price - Package.discount
+        duration_expr = (
+            select(func.count(ItineraryDay.id))
+            .where(ItineraryDay.package_id == Package.id)
+            .correlate(Package)
+            .scalar_subquery()
+        )
+        next_departure_expr = (
+            select(func.min(Departure.departure_date))
             .where(
-                Package.agency_id == agency_id,
-                Package.status == PackageStatus.PUBLISHED,
+                Departure.package_id == Package.id,
+                Departure.status == DepartureStatus.OPEN,
+                Departure.departure_date >= func.current_date(),
             )
+            .correlate(Package)
+            .scalar_subquery()
+        )
+
+        conditions = [
+            Package.agency_id == agency_id,
+            Package.status == PackageStatus.PUBLISHED,
+        ]
+        if destination:
+            conditions.append(
+                func.lower(Package.destination).like(f"%{destination.strip().lower()}%")
+            )
+        if category:
+            conditions.append(func.lower(Package.category) == category.strip().lower())
+        if min_price is not None:
+            conditions.append(final_price_expr >= min_price)
+        if max_price is not None:
+            conditions.append(final_price_expr <= max_price)
+        if min_duration_days is not None:
+            conditions.append(duration_expr >= min_duration_days)
+        if max_duration_days is not None:
+            conditions.append(duration_expr <= max_duration_days)
+        if search:
+            search_pattern = f"%{search.strip().lower()}%"
+            conditions.append(
+                func.lower(Package.title).like(search_pattern)
+                | func.lower(Package.destination).like(search_pattern)
+                | func.lower(Package.description).like(search_pattern)
+            )
+
+        total = (
+            await db.execute(select(func.count(Package.id)).where(*conditions))
+        ).scalar_one()
+        if total == 0:
+            return PackageListPage(items=[], total=0, limit=limit, offset=offset)
+
+        ordering: list[ColumnElement[Any]]
+        if sort == PublicPackageSort.NEWEST:
+            ordering = [
+                Package.published_at.desc().nullslast(),
+                Package.created_at.desc(),
+                Package.id.asc(),
+            ]
+        elif sort == PublicPackageSort.OLDEST:
+            ordering = [
+                Package.published_at.asc().nullslast(),
+                Package.created_at.asc(),
+                Package.id.asc(),
+            ]
+        elif sort == PublicPackageSort.PRICE_LOW_HIGH:
+            ordering = [final_price_expr.asc(), Package.published_at.desc().nullslast()]
+        elif sort == PublicPackageSort.PRICE_HIGH_LOW:
+            ordering = [final_price_expr.desc(), Package.published_at.desc().nullslast()]
+        else:
+            ordering = [
+                next_departure_expr.asc().nullslast(),
+                final_price_expr.asc(),
+                Package.id.asc(),
+            ]
+
+        query: Select[Package] = (
+            select(Package)
+            .where(*conditions)
             .options(
                 selectinload(Package.images),
                 selectinload(Package.itinerary_days),
             )
+            .order_by(*ordering)
+            .limit(limit)
+            .offset(offset)
         )
+        packages = (await db.execute(query)).scalars().all()
+        package_ids = [pkg.id for pkg in packages]
 
-        if destination:
-            query = query.where(Package.destination.ilike(f"%{destination.strip()}%"))
-        if min_price is not None:
-            query = query.where(Package.base_price >= min_price)
-        if max_price is not None:
-            query = query.where(Package.base_price <= max_price)
-        if search:
-            query = query.where(
-                (Package.title.ilike(f"%{search.strip()}%"))
-                | (Package.destination.ilike(f"%{search.strip()}%"))
-                | (Package.description.ilike(f"%{search.strip()}%"))
-            )
-
-        query = query.order_by(Package.created_at.desc()).limit(limit).offset(offset)
-        result = await db.execute(query)
-        packages = result.scalars().all()
+        next_departures: dict[uuid.UUID, date] = {}
+        if package_ids:
+            departure_rows = (
+                await db.execute(
+                    select(Departure.package_id, func.min(Departure.departure_date))
+                    .where(
+                        Departure.package_id.in_(package_ids),
+                        Departure.status == DepartureStatus.OPEN,
+                        Departure.departure_date >= func.current_date(),
+                    )
+                    .group_by(Departure.package_id)
+                )
+            ).all()
+            next_departures = {row[0]: row[1] for row in departure_rows}
 
         storage = get_storage_provider()
+        new_cutoff = datetime.now(UTC) - timedelta(days=14)
         list_items: list[PackageListRead] = []
         for pkg in packages:
             cover_url = None
@@ -91,23 +185,37 @@ class PackageService:
             if not cover_url and pkg.images:
                 cover_url = storage.get_url(pkg.images[0].storage_key)
 
+            published_at = pkg.published_at
+            if published_at is not None and published_at.tzinfo is None:
+                published_at = published_at.replace(tzinfo=UTC)
+            is_new = bool(published_at and published_at >= new_cutoff)
             duration = len(pkg.itinerary_days) if pkg.itinerary_days else 1
-            item = PackageListRead(
-                id=pkg.id,
-                title=pkg.title,
-                slug=pkg.slug,
-                destination=pkg.destination,
-                base_price=pkg.base_price,
-                discount=pkg.discount,
-                final_price=max(Decimal("0.00"), pkg.base_price - pkg.discount),
-                currency=pkg.currency,
-                status=pkg.status,
-                cover_image_url=cover_url,
-                duration_days=duration,
+            list_items.append(
+                PackageListRead(
+                    id=pkg.id,
+                    title=pkg.title,
+                    slug=pkg.slug,
+                    destination=pkg.destination,
+                    category=pkg.category,
+                    base_price=pkg.base_price,
+                    discount=pkg.discount,
+                    final_price=max(Decimal("0.00"), pkg.base_price - pkg.discount),
+                    currency=pkg.currency,
+                    status=pkg.status,
+                    cover_image_url=cover_url,
+                    duration_days=duration,
+                    published_at=published_at,
+                    is_new=is_new,
+                    next_departure_date=next_departures.get(pkg.id),
+                )
             )
-            list_items.append(item)
 
-        return list_items
+        return PackageListPage(
+            items=list_items,
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
 
     @staticmethod
     async def get_public_package_by_slug(
@@ -177,6 +285,7 @@ class PackageService:
                 title=pkg.title,
                 slug=pkg.slug,
                 destination=pkg.destination,
+                category=pkg.category,
                 base_price=pkg.base_price,
                 discount=pkg.discount,
                 final_price=max(Decimal("0.00"), pkg.base_price - pkg.discount),
@@ -236,6 +345,7 @@ class PackageService:
             title=payload.title.strip(),
             slug=payload.slug.strip().lower(),
             destination=payload.destination.strip(),
+            category=payload.category.strip() if payload.category else None,
             description=payload.description,
             base_price=payload.base_price,
             discount=payload.discount,
@@ -400,6 +510,7 @@ class PackageService:
         stmt = select(Package).where(Package.id == package_id, Package.agency_id == agency_id)
         pkg = (await db.execute(stmt)).scalar_one()
         pkg.status = PackageStatus.PUBLISHED
+        pkg.published_at = datetime.now(UTC)
         await db.commit()
 
         return await PackageService.get_owner_package(db, agency_id, package_id)

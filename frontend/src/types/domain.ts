@@ -11,6 +11,7 @@ export type EnquiryNote = components["schemas"]["EnquiryNoteRead"];
 export type Overview = components["schemas"]["OverviewRead"];
 export type PackageDetail = components["schemas"]["PackageRead"];
 export type PackageListItem = components["schemas"]["PackageListRead"];
+export type PackageListPage = components["schemas"]["PackageListPage"];
 export type Payment = components["schemas"]["PaymentRead"];
 export type Quotation = components["schemas"]["QuotationRead"];
 export type Reports = components["schemas"]["ReportsRead"];

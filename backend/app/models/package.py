@@ -1,9 +1,11 @@
 import enum
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    DateTime,
     Enum,
     ForeignKey,
     Index,
@@ -42,7 +44,13 @@ class Package(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     destination: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
+    category: Mapped[str | None] = mapped_column(
+        String(80), nullable=True, default="TOUR", server_default="TOUR"
+    )
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     base_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     discount: Mapped[Decimal] = mapped_column(
@@ -95,4 +103,13 @@ class Package(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         Index("ix_packages_agency_slug", "agency_id", "slug", unique=True),
         Index("ix_packages_agency_status", "agency_id", "status"),
+        Index("ix_packages_public_destination", "agency_id", "status", "destination"),
+        Index("ix_packages_public_category", "agency_id", "status", "category"),
+        Index("ix_packages_public_published", "agency_id", "status", "published_at"),
+        Index(
+            "ix_packages_public_final_price",
+            "agency_id",
+            "status",
+            base_price - discount,
+        ),
     )
