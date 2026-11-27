@@ -52,7 +52,8 @@ This guide covers production deployment on **Render** (Backend Docker Service), 
      python -m app.cli seed-owner
      ```
 7. **Payment Hold Expiry Cron**:
-   - Set up an external free cron (e.g. cron-job.org or GitHub Actions) triggering `POST /api/v1/owner/system/expire-holds` with a secret header, or run `python -m app.cli expire-holds` on a schedule.
+   - Preferred: run `python -m app.cli expire-holds` on a schedule (Render one-off job or any external cron). It uses the configured agency and releases stale holds exactly once.
+   - HTTP alternative: `POST /api/v1/owner/bookings/expire-holds` with an owner Bearer token from `POST /api/v1/auth/login`. There is no separate secret header, and access tokens expire after 15 minutes, so the CLI is the simpler unattended option.
 
 ---
 

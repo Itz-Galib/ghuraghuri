@@ -257,70 +257,43 @@ stateDiagram-v2
 
 ---
 
-## 4. API Endpoint Plan
+## 4. Implemented API Endpoints
 
-### 4.1 Public Endpoints (`/api/v1/public`)
-- `GET /packages`: List published tour packages (filterable by destination, price, duration).
-- `GET /packages/{slug}`: Get full package details (itinerary, inclusions, exclusions, gallery, open departures).
-- `POST /enquiries`: Submit enquiry from website (source=WEBSITE).
-- `GET /agency/info`: Public agency details, contact, and payment instructions.
+All paths below are relative to `/api/v1`; `/health` is unversioned. Owner routers declare
+`Depends(require_owner)` at router level, so anonymous requests receive 401 and customer tokens
+receive 403 before a service is called. Auth and public enquiry routes are rate limited
+(in-memory limit; safe for one worker, not a distributed limiter).
 
-### 4.2 Customer Endpoints (`/api/v1/customer`)
-- `POST /auth/register`: Register new customer account.
-- `POST /auth/login`: Log in (sets access token & refresh cookie).
-- `POST /auth/logout`: Invalidate session.
-- `POST /auth/refresh`: Refresh access token.
-- `GET /me`: Current customer profile.
-- `PUT /me`: Update profile (name, phone).
-- `POST /bookings`: Create booking (supports Idempotency-Key header).
-- `GET /bookings`: List customer bookings.
-- `GET /bookings/{id}`: Detailed booking view with payment history.
-- `POST /bookings/{id}/payments`: Submit payment proof (creates SUBMITTED payment).
+### 4.1 Auth (`/auth`)
+- `POST /register`: Register a `CUSTOMER` user and create/link the agency-scoped `Customer` record (see §6).
+- `POST /login`: Log in; returns a short-lived access token and sets the refresh token in an httpOnly cookie.
+- `POST /refresh`: Rotate the refresh cookie and return a new access token.
+- `POST /logout`: Revoke the refresh token.
+- `GET /me`, `PUT /me`: Read and update the current user's profile.
 
-### 4.3 Owner Endpoints (`/api/v1/owner`) — Requires `OWNER` Role
-- `GET /overview`: Dashboard KPI aggregates (new enquiries, follow-ups, pending payments, revenue).
-- `GET /reports`: Detailed metrics (revenue, outstanding, package popularity, occupancy).
-- **Agency Settings**:
-  - `GET /settings`: Read agency profile & payment instructions.
-  - `PUT /settings`: Update agency details.
-- **Packages**:
-  - `GET /packages`: List all packages (including DRAFT, ARCHIVED).
-  - `POST /packages`: Create package.
-  - `GET /packages/{id}`: Package detail for editing.
-  - `PUT /packages/{id}`: Update package.
-  - `POST /packages/{id}/publish`: Validate and publish package.
-  - `POST /packages/{id}/images`: Upload package image.
-  - `DELETE /packages/{id}/images/{image_id}`: Remove package image.
-- **Departures**:
-  - `GET /departures`: List departures.
-  - `POST /departures`: Create departure.
-  - `PUT /departures/{id}`: Update departure (capacity, dates, price override).
-  - `POST /departures/{id}/status`: Change status (OPEN, CLOSED, CANCELLED).
-- **Enquiries**:
-  - `GET /enquiries`: List enquiries with search and filters.
-  - `POST /enquiries`: Manual enquiry entry (PHONE, WALK_IN, etc.).
-  - `GET /enquiries/{id}`: Enquiry details and notes history.
-  - `PATCH /enquiries/{id}/status`: Transition status.
-  - `POST /enquiries/{id}/notes`: Add note.
-- **Customers**:
-  - `GET /customers`: List customers with search.
-  - `GET /customers/{id}`: Customer profile with booking and enquiry history.
-- **Quotations**:
-  - `POST /quotations`: Create quotation for enquiry.
-  - `GET /quotations/{id}`: Quotation details.
-  - `POST /quotations/{id}/send`: Mark quotation as sent.
-  - `POST /quotations/{id}/accept`: Mark quotation as accepted.
-  - `GET /quotations/{id}/printable`: Printable HTML view.
-- **Bookings**:
-  - `GET /bookings`: List bookings (filterable by status, date, departure).
-  - `POST /bookings`: Manual booking creation or quotation conversion.
-  - `GET /bookings/{id}`: Booking details with full event log.
-  - `POST /bookings/{id}/cancel`: Cancel booking and release seats.
-- **Payments**:
-  - `GET /payments`: Payments queue and ledger.
-  - `POST /payments/manual`: Record cash or direct bank payment as VERIFIED.
-  - `POST /payments/{id}/verify`: Verify customer submitted payment.
-  - `POST /payments/{id}/reject`: Reject payment with reason.
+### 4.2 Public (`/public`)
+- `GET /packages`: List `PUBLISHED` packages; filters: `destination`, `min_price`, `max_price`, `search`, `limit`, `offset`.
+- `GET /packages/{slug}`: Full package detail (gallery, itinerary, inclusions, exclusions, policies, server-calculated `final_price`).
+- `GET /packages/{slug}/departures`: Bookable `OPEN` departures with a future `booking_deadline` and `capacity > seats_booked`. Sold-out departures are deliberately hidden from this public list; use the owner detail endpoint to inspect them.
+- `POST /enquiries`: Website enquiry (`source=WEBSITE`) through the same service used by owner manual entry.
+- `GET /agency/info`: Agency contact details and payment instructions shown on the customer payment form.
+
+### 4.3 Customer (`/customer`)
+- `GET /bookings`, `POST /bookings`: List own bookings; create a booking with `Idempotency-Key` support.
+- `GET /bookings/{booking_id}`, `POST /bookings/{booking_id}/cancel`: Detail and cancellation (seat release is idempotent).
+- `POST /bookings/{booking_id}/payments`: Submit a payment; it is always created as `SUBMITTED`.
+
+### 4.4 Owner (`/owner`)
+- `GET /dashboard/overview`: Dashboard KPI aggregates.
+- `GET /reports?date_from=&date_to=`: Detailed metrics (see §5).
+- **Agency Settings**: `GET /settings`, `PUT /settings`.
+- **Packages**: `GET /packages`, `POST /packages`, `GET /packages/{id}`, `PUT /packages/{id}`, `POST /packages/{id}/publish`, `POST /packages/{id}/archive`, `POST /packages/{id}/images`, `DELETE /packages/{id}/images/{image_id}`.
+- **Departures**: `GET /departures`, `POST /departures`, `GET /departures/{id}`, `PUT /departures/{id}`, `POST /departures/{id}/status`.
+- **Enquiries**: `GET /enquiries`, `POST /enquiries`, `GET /enquiries/{id}`, `PATCH /enquiries/{id}/status`, `PATCH /enquiries/{id}/follow-up`, `POST /enquiries/{id}/notes`, `POST /enquiries/{id}/confirm-customer`.
+- **Customers**: `POST /customers`, `GET /customers`, `GET /customers/{id}` (includes related enquiries, quotations, and bookings).
+- **Quotations**: `POST /quotations`, `GET /quotations`, `GET /quotations/{id}`, `PUT /quotations/{id}` (new version when sent), `POST /quotations/{id}/send`, `POST /quotations/{id}/accept`, `GET /quotations/{id}/printable`.
+- **Bookings**: `GET /bookings`, `POST /bookings` (manual or quotation conversion), `POST /bookings/expire-holds`, `GET /bookings/{id}`, `POST /bookings/{id}/cancel`, `POST /bookings/{id}/payments` (owner records cash/direct payments as `VERIFIED`).
+- **Payments**: `GET /payments`, `POST /payments/{payment_id}/verify`, `POST /payments/{payment_id}/reject`.
 
 ---
 
@@ -337,3 +310,54 @@ stateDiagram-v2
    $$\text{Occupancy Rate} = \frac{\text{seats booked}}{\text{capacity}} \times 100\%$$
 5. **Enquiry Conversion Rate**:
    $$\text{Conversion Rate} = \frac{\text{Count of enquiries with status 'CONVERTED'}}{\text{Total enquiries}} \times 100\%$$
+
+All report rows are SQL aggregates in `ReportService`; the frontend only displays the returned
+money and counts and never recalculates them from raw records.
+
+---
+
+## 6. Customer Linkage and Core Flow
+
+1. **Registration creates the customer record.** `AuthService.register_customer` calls
+   `CustomerService.match_or_find_customer` with the normalized phone and email. A compatible
+   existing `Customer` is linked by setting its `user_id`; a same-phone/different-name match is
+   returned as a possible match and the new account gets its own `Customer` row, leaving the
+   existing record for owner confirmation via `POST /enquiries/{id}/confirm-customer`. This makes
+   public enquiries and owner-created bookings visible in the customer's account.
+2. **Enquiry to quotation.** Website and manual enquiries use `EnquiryService`. The owner creates
+   and explicitly sends/accepts a quotation; totals are server-calculated and a sent quotation is
+   versioned on edit.
+3. **Booking.** `BookingService.create_booking` is the only booking entry point. It snapshots
+   prices, blocks duplicate quotation/enquiry conversion, accepts an `Idempotency-Key` for public
+   creation, and reserves seats with one atomic `UPDATE ... WHERE capacity - seats_booked >= n`.
+   Zero affected rows means the request fails with 409 instead of overselling.
+4. **Payment and confirmation.** A customer submission creates only a `SUBMITTED` ledger row.
+   `amount_paid` is the sum of `VERIFIED` rows, and the booking becomes `CONFIRMED` when that sum
+   reaches `advance_required`. Owner cash/direct entries are created directly as `VERIFIED`.
+5. **Hold expiry.** `PENDING_PAYMENT` holds are checked lazily when availability is calculated or a
+   booking is touched, and are released exactly once by `expire_stale_holds` via the CLI or
+   `POST /owner/bookings/expire-holds`. No paid scheduler is required.
+
+---
+
+## 7. End-to-End Verification (2026-11-27)
+
+The AGENTS.md §11 walkthrough was executed over HTTP against the running Docker Compose stack
+after `docker compose up --build -d`, `docker compose run --rm migrate`, and `seed-owner`.
+Result: **PASS (40 checks)**. It verified:
+
+- owner login; package creation with image, itinerary, inclusions/exclusions and policies;
+  publish; public catalogue/detail and server-calculated `final_price`;
+- departure capacity 20; customer registration; website enquiry; owner visibility; quotation
+  total, send/accept and printable HTML;
+- shared-service booking conversion, price snapshot, seat reservation, duplicate-conversion
+  block, enquiry marked `CONVERTED`, and customer account visibility;
+- customer payment remains `SUBMITTED` until owner verification, then booking becomes `CONFIRMED`
+  with correct `amount_paid`/`balance_due`;
+- capacity-1 departure reaches 1/1 and a second booking is rejected; manual phone enquiry follows
+  the same flow and cash payment confirms it;
+- anonymous owner requests return 401 and customer tokens return 403; overview/reports revenue,
+  booking counts, outstanding balance and package popularity deltas match the verified ledger.
+
+Prohibited-content check: no Facebook/WhatsApp, fake metrics, dead buttons, or stub pages were
+found in `frontend/src`. The only `mock` references are Vitest test doubles.

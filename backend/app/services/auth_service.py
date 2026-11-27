@@ -13,10 +13,12 @@ from app.core.security import (
     hash_refresh_token,
     verify_password,
 )
+from app.models.customer import Customer
 from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
 from app.schemas.auth import RegisterRequest
 from app.services.agency_service import AgencyService
+from app.services.customer_service import CustomerService
 
 
 class AuthService:
@@ -43,6 +45,32 @@ class AuthService:
             is_active=True,
         )
         db.add(user)
+        await db.flush()
+
+        # Registration must produce an agency-scoped Customer record so later
+        # enquiries and owner-created bookings are visible in the customer's account.
+        attached, _possible_match = await CustomerService.match_or_find_customer(
+            db,
+            agency_id=agency.id,
+            name=user.full_name,
+            phone=user.phone_normalized,
+            email=user.email,
+        )
+        if attached is not None:
+            if attached.user_id is None:
+                attached.user_id = user.id
+        else:
+            # A same-phone match with a materially different name is left for
+            # owner confirmation; give the new account its own customer row.
+            customer = Customer(
+                agency_id=agency.id,
+                full_name=user.full_name,
+                phone_normalized=user.phone_normalized,
+                email=user.email,
+                user_id=user.id,
+            )
+            db.add(customer)
+
         await db.commit()
         await db.refresh(user)
         return user

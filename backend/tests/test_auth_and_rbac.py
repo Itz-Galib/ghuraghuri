@@ -71,6 +71,37 @@ async def test_customer_registration_and_login_flow(client: AsyncClient) -> None
 
 
 @pytest.mark.asyncio
+async def test_customer_registration_creates_linked_customer(
+    client: AsyncClient,
+    owner_headers: dict[str, str],
+) -> None:
+    token_hex = uuid.uuid4().hex[:9]
+    digits = "".join(str(int(ch, 16) % 10) for ch in token_hex)
+    email = f"linked_{token_hex}@example.com"
+    reg_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Linked Customer",
+            "email": email,
+            "phone": f"+88017{digits}",
+            "password": "customerpassword123",
+        },
+    )
+    assert reg_res.status_code == 200, reg_res.text
+    user_id = reg_res.json()["user"]["id"]
+
+    customers_res = await client.get(
+        "/api/v1/owner/customers",
+        params={"search": email},
+        headers=owner_headers,
+    )
+    assert customers_res.status_code == 200, customers_res.text
+    matches = [row for row in customers_res.json() if row["email"] == email]
+    assert len(matches) == 1
+    assert matches[0]["user_id"] == user_id
+
+
+@pytest.mark.asyncio
 async def test_owner_rbac_authorization(client: AsyncClient) -> None:
     # 1. Anonymous request to owner settings -> 401
     anon_res = await client.get("/api/v1/owner/settings")

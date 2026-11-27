@@ -54,7 +54,7 @@ cd backend
 
 On first run pytest creates `ghuraghuri_test` if needed, applies all Alembic
 migrations to it, and seeds the deterministic owner account from `OWNER_EMAIL` /
-`OWNER_PASSWORD`. Subsequent runs are fast (about 15–20 seconds for 18 tests).
+`OWNER_PASSWORD`. Subsequent runs are fast (about 19–24 seconds for 21 tests).
 
 To run the same tests inside Compose, point the test URL at the `db` service:
 
@@ -81,3 +81,53 @@ Or inside Compose:
 docker compose run --rm frontend npm run typecheck
 docker compose run --rm frontend npm test
 ```
+
+Frontend API types are generated from the backend OpenAPI schema. After backend schema changes,
+refresh `frontend/openapi.json` from `create_app().openapi()`, then run:
+
+```bash
+cd frontend
+npm run generate:api
+```
+
+## Final Verification (2026-11-27)
+
+All gates were rerun after the final source changes:
+
+| Command group | Result |
+|---|---|
+| `.\.venv\Scripts\ruff.exe check .` | `All checks passed!` (RC 0) |
+| `.\.venv\Scripts\mypy.exe app` | `Success: no issues found in 71 source files` (RC 0) |
+| `.\.venv\Scripts\python.exe -m pytest -q` | `21 passed, 1 warning` (RC 0) |
+| `npm run lint`, `npm run typecheck` | RC 0 |
+| `npm test -- --run`, `npm run build` | RC 0 |
+| `docker compose config --quiet` | RC 0 |
+| `docker compose up --build -d` | RC 0 |
+| `docker compose run --rm migrate` | RC 0 |
+| `docker compose run --rm backend python -m app.cli seed-owner` | RC 0 |
+| `/health`, `/docs`, frontend `/` | HTTP 200 |
+
+Health body: `{"status":"healthy","version":"0.1.0","database":"healthy","environment":"development"}`.
+
+The AGENTS.md §11 end-to-end walkthrough was run against that Docker stack and passed **40 checks**:
+package publish with image/itinerary/policies, public browse, website enquiry, quotation,
+booking conversion with seat reservation, customer payment submission, owner verification,
+confirmation, customer account visibility, duplicate conversion blocked, overbooking rejected,
+manual phone flow, owner RBAC, and dashboard/report deltas matching the verified payment ledger.
+
+No Facebook/WhatsApp, fake metrics, dead buttons, or stub pages remain in `frontend/src`.
+
+### Known limitations
+
+- The frontend image's `npm ci` reports 9 npm audit findings (5 moderate, 2 high, 2 critical).
+  Dependency upgrades were out of scope; no new runtime dependency was added for the ESLint fix.
+- Pytest emits a non-failing `StarletteDeprecationWarning` from `backend/app/services/package_service.py:395`.
+- Vitest prints React Router v7 future-flag warnings; tests still pass.
+- Auth/public-enquiry rate limiting is in-memory per worker, not distributed.
+- Neon Object Storage is private, so package images are returned as fresh presigned GET URLs.
+- Payment-hold expiry needs an external cron: use `python -m app.cli expire-holds`, or call
+  `POST /api/v1/owner/bookings/expire-holds` with an owner token (it expires after 15 minutes).
+
+No new Alembic migration was added in this final step. Before deploying, fill `.env`, run the
+explicit migrate and seed-owner commands, and set the Render/Vercel environment variables in
+`docs/DEPLOYMENT.md`.
