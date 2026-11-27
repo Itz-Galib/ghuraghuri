@@ -30,3 +30,8 @@
 - **Context**: Image uploads must work seamlessly in local offline development as well as production using Neon Object Storage (S3-compatible).
 - **Decision**: Abstract storage behind a `StorageProvider` interface with two implementations: `LocalStorageProvider` (persisted to Docker volume) and `NeonStorageProvider` (boto3 against Neon S3 endpoint). Neon buckets are private by default; presigned GET URLs are generated for client access.
 - **Consequences**: No cloud dependency during local development; secure, private asset hosting in production.
+
+## ADR-006: ESLint 9 Flat Config Without New Dependencies
+- **Context**: ESLint 9 no longer reads `.eslintrc*`, so `npm run lint` failed with "ESLint couldn't find an eslint.config.(js|mjs|cjs) file". A previous session claimed to have added a flat config, but `dir frontend` confirmed the file did not exist.
+- **Decision**: Add `frontend/eslint.config.js` built only from packages already declared in `frontend/package.json`: `@typescript-eslint/parser`, `@typescript-eslint/eslint-plugin`, `eslint-plugin-react-hooks`, and `eslint-plugin-react-refresh`. Browser globals are declared inline in the config instead of adding the `globals` package. No dependencies were added (so none needed justification as a new stack piece).
+- **Consequences**: `npm run lint`, `npm run typecheck`, `npm test -- --run`, and `npm run build` all pass. The two pre-existing lint findings were fixed in source: an untyped `as any` cast in `PackageEditorPage.tsx` was replaced with the explicit tab union, and the intentionally colocated `useAuth` hook has a documented one-line rule exception.

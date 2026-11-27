@@ -293,7 +293,11 @@ export const PackageEditorPage: React.FC = () => {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key as any)}
+              onClick={() =>
+                setActiveTab(
+                  tab.key as "basics" | "itinerary" | "features" | "media" | "policies",
+                )
+              }
               className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-medium transition ${
                 activeTab === tab.key
                   ? "bg-teal-50 text-teal-700 font-semibold"
