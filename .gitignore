@@ -1,0 +1,33 @@
+# Environment & secrets
+.env*
+!.env.example
+*.pem
+
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Build & test outputs
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Neon & uploads
+.neon
+uploads/
+*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

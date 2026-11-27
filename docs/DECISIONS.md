@@ -1,0 +1,32 @@
+# Architecture Decision Records (ADR)
+
+## ADR-001: Technology Stack Selection
+- **Context**: Need a maintainable, high-performance web platform for GhuraGhuri with a clear separation of concerns, strong typing, and simple local and cloud deployment.
+- **Decision**:
+  - Backend: Python 3.12, FastAPI, SQLAlchemy 2.0 (async), Pydantic v2, Alembic.
+  - Frontend: React 18, TypeScript (strict), Vite, Tailwind CSS, TanStack Query, react-hook-form + zod.
+  - Database: Neon PostgreSQL (Serverless).
+- **Consequences**: Standardized modern stack with strict schema validation and high developer velocity.
+
+## ADR-002: Agency-Scoped Multi-Tenant Ready Data Model
+- **Context**: Platform is currently single-agency for Bangladesh, but future expansion to multi-agency SaaS must not require a complete rewrite.
+- **Decision**: Every business table includes an `agency_id` foreign key. A single `get_current_agency()` dependency resolves the agency context for all authenticated queries.
+- **Consequences**: Future multi-tenancy requires only exposing agency registration and routing logic without database schema migrations.
+
+## ADR-003: Neon SSL and Pooled Connection Handling
+- **Context**: Neon uses PgBouncer for connection pooling and enforces SSL (`sslmode=require`). PgBouncer endpoints cannot use prepared statement caches in asyncpg, and asyncpg does not accept `channel_binding=require`.
+- **Decision**:
+  - Automatically normalize `DATABASE_URL` in the backend settings for asyncpg (`postgresql+asyncpg://`, replace `sslmode=require` with `ssl=require`, remove `channel_binding`).
+  - Configure asyncpg with `statement_cache_size=0` on pooled hosts.
+  - Use `DATABASE_URL_UNPOOLED` directly for Alembic migrations.
+- **Consequences**: Zero manual URL manipulation required from users; rock-solid connection pooling.
+
+## ADR-004: Atomic Seat Reservation Strategy
+- **Context**: Concurrent booking requests must never overbook departure capacity.
+- **Decision**: Perform an atomic `UPDATE departures SET seats_booked = seats_booked + :travellers WHERE id = :departure_id AND status = 'OPEN' AND capacity - seats_booked >= :travellers AND booking_deadline >= now() RETURNING id` inside the booking transaction.
+- **Consequences**: Enforces exact capacity limits with zero race conditions without requiring table-level exclusive locks.
+
+## ADR-005: Storage Provider Abstraction
+- **Context**: Image uploads must work seamlessly in local offline development as well as production using Neon Object Storage (S3-compatible).
+- **Decision**: Abstract storage behind a `StorageProvider` interface with two implementations: `LocalStorageProvider` (persisted to Docker volume) and `NeonStorageProvider` (boto3 against Neon S3 endpoint). Neon buckets are private by default; presigned GET URLs are generated for client access.
+- **Consequences**: No cloud dependency during local development; secure, private asset hosting in production.
