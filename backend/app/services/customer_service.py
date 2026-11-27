@@ -9,7 +9,9 @@ from app.models.booking import Booking
 from app.models.customer import Customer
 from app.models.enquiry import Enquiry
 from app.models.quotation import Quotation
+from app.schemas.booking import BookingRead
 from app.schemas.customer import CustomerCreate, CustomerDetailRead, CustomerRead
+from app.schemas.enquiry import EnquiryRead
 
 
 class CustomerService:
@@ -143,8 +145,35 @@ class CustomerService:
         book_stmt = select(func.count(Booking.id)).where(Booking.customer_id == customer_id)
         book_count = (await db.execute(book_stmt)).scalar() or 0
 
+        enquiry_rows = (
+            (
+                await db.execute(
+                    select(Enquiry)
+                    .where(Enquiry.customer_id == customer_id)
+                    .order_by(Enquiry.created_at.desc())
+                    .limit(50)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        booking_rows = (
+            (
+                await db.execute(
+                    select(Booking)
+                    .where(Booking.customer_id == customer_id)
+                    .order_by(Booking.created_at.desc())
+                    .limit(50)
+                )
+            )
+            .scalars()
+            .all()
+        )
+
         detail = CustomerDetailRead.model_validate(customer)
         detail.enquiries_count = enq_count
         detail.quotations_count = quot_count
         detail.bookings_count = book_count
+        detail.enquiries = [EnquiryRead.model_validate(row) for row in enquiry_rows]
+        detail.bookings = [BookingRead.model_validate(row) for row in booking_rows]
         return detail

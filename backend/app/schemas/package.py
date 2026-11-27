@@ -110,6 +110,7 @@ class PackageListRead(BaseModel):
     destination: str
     base_price: Money
     discount: Money
+    final_price: Money
     currency: str
     status: PackageStatus
     cover_image_url: str | None = None
@@ -122,6 +123,8 @@ class PackageRead(PackageBase):
     id: uuid.UUID
     agency_id: uuid.UUID
     status: PackageStatus
+    # Server-calculated; populated by PackageService so clients never compute money.
+    final_price: Money = Decimal("0.00")
     cover_image_url: str | None = None
     images: list[PackageImageRead] = []
     itinerary_days: list[ItineraryDayRead] = []

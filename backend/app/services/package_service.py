@@ -37,6 +37,7 @@ class PackageService:
             cover_url = read_obj.images[0].url
 
         read_obj.cover_image_url = cover_url
+        read_obj.final_price = max(Decimal("0.00"), package.base_price - package.discount)
         return read_obj
 
     @staticmethod
@@ -98,6 +99,7 @@ class PackageService:
                 destination=pkg.destination,
                 base_price=pkg.base_price,
                 discount=pkg.discount,
+                final_price=max(Decimal("0.00"), pkg.base_price - pkg.discount),
                 currency=pkg.currency,
                 status=pkg.status,
                 cover_image_url=cover_url,
@@ -177,6 +179,7 @@ class PackageService:
                 destination=pkg.destination,
                 base_price=pkg.base_price,
                 discount=pkg.discount,
+                final_price=max(Decimal("0.00"), pkg.base_price - pkg.discount),
                 currency=pkg.currency,
                 status=pkg.status,
                 cover_image_url=cover_url,

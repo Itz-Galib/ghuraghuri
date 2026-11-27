@@ -9,6 +9,7 @@ from app.models.enquiry import EnquiryStatus
 from app.models.user import User
 from app.schemas.enquiry import (
     EnquiryCreateManual,
+    EnquiryFollowUpUpdate,
     EnquiryNoteCreate,
     EnquiryNoteRead,
     EnquiryRead,
@@ -74,6 +75,18 @@ async def update_enquiry_status(
 ) -> EnquiryRead:
     return await EnquiryService.update_status(
         db, current_owner.agency_id, enquiry_id, payload.status
+    )
+
+
+@router.patch("/{enquiry_id}/follow-up", response_model=EnquiryRead)
+async def set_follow_up_date(
+    enquiry_id: uuid.UUID,
+    payload: EnquiryFollowUpUpdate,
+    current_owner: User = Depends(require_owner),
+    db: AsyncSession = Depends(get_db),
+) -> EnquiryRead:
+    return await EnquiryService.set_follow_up_date(
+        db, current_owner.agency_id, enquiry_id, payload.follow_up_date
     )
 
 

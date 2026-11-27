@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -192,6 +193,21 @@ class EnquiryService:
         enquiry.status = new_status
         await db.commit()
         return await EnquiryService.get_enquiry(db, agency_id, enquiry.id)
+
+    @staticmethod
+    async def set_follow_up_date(
+        db: AsyncSession,
+        agency_id: uuid.UUID,
+        enquiry_id: uuid.UUID,
+        follow_up_date: datetime | None,
+    ) -> EnquiryRead:
+        stmt = select(Enquiry).where(Enquiry.id == enquiry_id, Enquiry.agency_id == agency_id)
+        enquiry = (await db.execute(stmt)).scalar_one_or_none()
+        if not enquiry:
+            raise NotFoundError("Enquiry not found")
+        enquiry.follow_up_date = follow_up_date
+        await db.commit()
+        return await EnquiryService.get_enquiry(db, agency_id, enquiry_id)
 
     @staticmethod
     async def add_note(

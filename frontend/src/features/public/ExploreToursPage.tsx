@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
-import { PackageListItem } from "@/types";
+import type { PackageListItem } from "@/types/domain";
 import { formatBDT } from "@/lib/money";
 import { Compass, Search, MapPin, Calendar, ArrowRight, AlertCircle } from "lucide-react";
 
@@ -98,7 +98,8 @@ export const ExploreToursPage: React.FC = () => {
       {!isLoading && packages && packages.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {packages.map((pkg) => {
-            const finalPrice = Math.max(0, Number(pkg.base_price) - Number(pkg.discount));
+            // Price comes from the server; the client never performs money arithmetic.
+            const finalPrice = pkg.final_price;
             return (
               <div
                 key={pkg.id}
@@ -139,7 +140,7 @@ export const ExploreToursPage: React.FC = () => {
                       <span className="text-xl font-extrabold text-teal-700">
                         {formatBDT(finalPrice)}
                       </span>
-                      {Number(pkg.discount) > 0 && (
+                      {pkg.discount > 0 && (
                         <span className="text-xs text-slate-400 line-through">
                           {formatBDT(pkg.base_price)}
                         </span>

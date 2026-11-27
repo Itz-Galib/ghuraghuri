@@ -18,20 +18,27 @@ import { RegisterPage } from "@/features/auth/RegisterPage";
 
 // Customer pages
 import { ProfilePage } from "@/features/customer/ProfilePage";
-import { CustomerBookingsPage } from "@/features/customer/BookingsPage";
+import {
+  CustomerBookingsPage,
+  CustomerBookingDetailPage,
+} from "@/features/customer/BookingsPage";
 
 // Owner pages
 import { OverviewPage } from "@/features/owner/OverviewPage";
 import { EnquiriesPage } from "@/features/owner/EnquiriesPage";
+import { EnquiryDetailPage } from "@/features/owner/EnquiryDetailPage";
 import { CustomersPage } from "@/features/owner/CustomersPage";
+import { CustomerDetailPage } from "@/features/owner/CustomerDetailPage";
+import { QuotationsPage } from "@/features/owner/QuotationsPage";
+import { QuotationDetailPage } from "@/features/owner/QuotationDetailPage";
+import { PrintableQuotationPage } from "@/features/owner/PrintableQuotationPage";
 import { PackagesListPage } from "@/features/owner/packages/PackagesListPage";
 import { PackageEditorPage } from "@/features/owner/packages/PackageEditorPage";
 import { DeparturesPage } from "@/features/owner/departures/DeparturesPage";
-import {
-  BookingsPage,
-  PaymentsPage,
-  ReportsPage,
-} from "@/features/owner/OwnerPlaceholders";
+import { BookingsPage } from "@/features/owner/BookingsPage";
+import { BookingDetailPage } from "@/features/owner/BookingDetailPage";
+import { PaymentsPage } from "@/features/owner/PaymentsPage";
+import { ReportsPage } from "@/features/owner/ReportsPage";
 import { AgencySettingsPage } from "@/features/owner/settings/AgencySettingsPage";
 
 const PublicLayout: React.FC = () => (
@@ -64,6 +71,7 @@ export function App() {
             <Route path="/account" element={<RequireAuth />}>
               <Route path="profile" element={<ProfilePage />} />
               <Route path="bookings" element={<CustomerBookingsPage />} />
+              <Route path="bookings/:id" element={<CustomerBookingDetailPage />} />
             </Route>
           </Route>
 
@@ -72,12 +80,19 @@ export function App() {
             <Route element={<OwnerLayout />}>
               <Route path="overview" element={<OverviewPage />} />
               <Route path="enquiries" element={<EnquiriesPage />} />
+              <Route path="enquiries/:id" element={<EnquiryDetailPage />} />
               <Route path="customers" element={<CustomersPage />} />
+              <Route path="customers/:id" element={<CustomerDetailPage />} />
+              <Route path="quotations" element={<QuotationsPage />} />
+              <Route path="quotations/new" element={<QuotationsPage />} />
+              <Route path="quotations/:id" element={<QuotationDetailPage />} />
+              <Route path="quotations/:id/print" element={<PrintableQuotationPage />} />
               <Route path="packages" element={<PackagesListPage />} />
               <Route path="packages/new" element={<PackageEditorPage />} />
               <Route path="packages/:id" element={<PackageEditorPage />} />
               <Route path="departures" element={<DeparturesPage />} />
               <Route path="bookings" element={<BookingsPage />} />
+              <Route path="bookings/:id" element={<BookingDetailPage />} />
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="settings" element={<AgencySettingsPage />} />

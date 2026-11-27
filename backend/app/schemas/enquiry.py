@@ -38,6 +38,10 @@ class EnquiryStatusUpdate(BaseModel):
     status: EnquiryStatus
 
 
+class EnquiryFollowUpUpdate(BaseModel):
+    follow_up_date: datetime | None = None
+
+
 class EnquiryRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

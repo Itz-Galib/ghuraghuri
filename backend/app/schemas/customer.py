@@ -2,6 +2,9 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.booking import BookingRead
+from app.schemas.enquiry import EnquiryRead
+
 
 class CustomerBase(BaseModel):
     full_name: str = Field(min_length=2, max_length=255)
@@ -33,3 +36,5 @@ class CustomerDetailRead(CustomerRead):
     enquiries_count: int = 0
     bookings_count: int = 0
     quotations_count: int = 0
+    enquiries: list[EnquiryRead] = []
+    bookings: list[BookingRead] = []
