@@ -17,7 +17,7 @@ import type { Overview } from "@/types/domain";
 export const OverviewPage: React.FC = () => {
   const query = useQuery<Overview>({
     queryKey: ["owner", "overview"],
-    queryFn: () => apiClient<Overview>("/api/v1/dashboard/overview"),
+    queryFn: () => apiClient<Overview>("/api/v1/owner/dashboard/overview"),
   });
 
   return (
